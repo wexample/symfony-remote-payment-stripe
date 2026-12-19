@@ -5,6 +5,9 @@ namespace Wexample\SymfonyRemotePaymentStripe\Tests\Unit;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use Stripe\ApiRequestor;
+use Wexample\PhpRemote\Class\RemoteGuard;
+use Wexample\PhpRemote\Interface\RemoteNotConfiguredExceptionInterface;
+use Wexample\SymfonyRemote\Tests\Traits\TestCase\RemoteTestCaseTrait;
 use Wexample\SymfonyRemotePayment\Class\PaymentRequest;
 use Wexample\SymfonyRemotePayment\Enum\BalanceMovementType;
 use Wexample\SymfonyRemotePayment\Enum\ProviderPaymentStatus;
@@ -15,6 +18,8 @@ use Wexample\SymfonyRemotePaymentStripe\Tests\Fixtures\FakeStripeHttpClient;
 
 class StripePaymentProviderTest extends TestCase
 {
+    use RemoteTestCaseTrait;
+
     private FakeStripeHttpClient $http;
 
     protected function setUp(): void
@@ -127,6 +132,26 @@ class StripePaymentProviderTest extends TestCase
 
         $this->expectException(InvalidWebhookException::class);
         $this->provider()->parseWebhook($payload, ['stripe-signature' => 't='.$timestamp.',v1=forged']);
+    }
+
+    public function testItIsNamedAmongTheRemotesUnderTheFamilysPrefix(): void
+    {
+        $this->assertRemoteIsNamed(new StripePaymentProvider('sk_test'), 'payment_stripe');
+        $this->assertRemoteIsNamed(new StripePaymentProvider('sk_test', name: 'stripe_be'), 'payment_stripe_be');
+    }
+
+    public function testAskedWithoutItsKeyItRaisesWhatTheGuardPassesOver(): void
+    {
+        $provider = new StripePaymentProvider(null);
+
+        try {
+            $provider->getClient();
+            $this->fail('No exception.');
+        } catch (PaymentProviderException $exception) {
+            $this->assertInstanceOf(RemoteNotConfiguredExceptionInterface::class, $exception);
+        }
+
+        $this->assertSame('fallback', (new RemoteGuard())->attempt($provider, $provider->getClient(...), 'fallback'));
     }
 
     public function testUnconfigured(): void

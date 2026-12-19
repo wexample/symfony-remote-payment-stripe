@@ -20,6 +20,7 @@ use Wexample\SymfonyRemotePayment\Class\ProviderRefund;
 use Wexample\SymfonyRemotePayment\Enum\ProviderPaymentStatus;
 use Wexample\SymfonyRemotePayment\Exception\InvalidWebhookException;
 use Wexample\SymfonyRemotePayment\Exception\PaymentProviderException;
+use Wexample\SymfonyRemotePayment\Exception\PaymentProviderNotConfiguredException;
 use Wexample\SymfonyRemotePayment\Interface\BalanceReaderInterface;
 use Wexample\SymfonyRemotePayment\Interface\BrowserConfirmationInterface;
 use Wexample\SymfonyRemotePayment\Interface\PaymentGatewayInterface;
@@ -34,6 +35,8 @@ use Wexample\SymfonyRemotePaymentStripe\Helper\StripeHelper;
  */
 class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInterface, BalanceReaderInterface, BrowserConfirmationInterface, RemoteInterface
 {
+    public const string KEY_PREFIX = 'payment_';
+
     #[WorkerSafe('The API client, built once from the configured key.')]
     private ?StripeClient $client = null;
 
@@ -69,9 +72,13 @@ class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInt
         return $this->name;
     }
 
+    /**
+     * Its name among the app's remotes, the family's prefix first: an app may
+     * hold several accounts, each a provider under its own name.
+     */
     public function getKey(): string
     {
-        return $this->name;
+        return self::KEY_PREFIX.$this->name;
     }
 
     public function getLabel(): string
@@ -228,7 +235,7 @@ class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInt
     public function getClient(): StripeClient
     {
         if (! $this->secretKey) {
-            throw new PaymentProviderException('Stripe is not configured: no secret key.');
+            throw new PaymentProviderNotConfiguredException('Stripe is not configured: no secret key.');
         }
 
         return $this->client ??= new StripeClient($this->secretKey);
