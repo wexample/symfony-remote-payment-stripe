@@ -3,7 +3,18 @@ wexample_symfony_remote_payment_stripe:
   webhook_secret: whsec_dummy
   methods: [card, bancontact]
 
+# What the application asks of its remotes is told, Stripe included.
+wexample_symfony_remote:
+  report_calls: true
+
 services:
+  # In place of the SDK's own client under the one that tells the requests: none leaves the tests.
+  Wexample\SymfonyRemotePaymentStripe\Tests\Fixtures\FakeStripeHttpClient:
+    public: true
+  Wexample\SymfonyRemotePaymentStripe\Class\StripeReportingHttpClient:
+    arguments:
+      - '@?wexample_symfony_remote.call_reporter'
+      - '@Wexample\SymfonyRemotePaymentStripe\Tests\Fixtures\FakeStripeHttpClient'
   test.registry:
     alias: Wexample\SymfonyRemotePayment\Service\PaymentProviderRegistry
     public: true

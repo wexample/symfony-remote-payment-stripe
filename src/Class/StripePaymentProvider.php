@@ -41,7 +41,8 @@ class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInt
     private ?StripeClient $client = null;
 
     /**
-     * @param list<string> $methods Stripe payment method types this app accepts.
+     * @param list<string>                   $methods         Stripe payment method types this app accepts.
+     * @param StripeReportingHttpClient|null $reportingClient what tells each request made to Stripe, while the app reports its calls
      */
     public function __construct(
         private readonly ?string $secretKey,
@@ -50,6 +51,7 @@ class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInt
         private readonly string $name = 'stripe',
         private readonly int $webhookTolerance = 300,
         private readonly ?string $publicKey = null,
+        private readonly ?StripeReportingHttpClient $reportingClient = null,
     ) {
     }
 
@@ -238,7 +240,13 @@ class StripePaymentProvider implements PaymentGatewayInterface, WebhookParserInt
             throw new PaymentProviderNotConfiguredException('Stripe is not configured: no secret key.');
         }
 
-        return $this->client ??= new StripeClient($this->secretKey);
+        if (null === $this->client) {
+            // The SDK has one HTTP client for every account: this one's requests are told under its key.
+            $this->reportingClient?->claim($this->secretKey, $this->getKey());
+            $this->client = new StripeClient($this->secretKey);
+        }
+
+        return $this->client;
     }
 
     private function toMovement(object $transaction): BalanceMovement
