@@ -1,6 +1,6 @@
 # symfony-remote-payment-stripe
 
-Version: 5.0.1
+Version: 5.0.2
 
 Stripe for symfony-remote-payment: payment intents, webhooks and balance reading
 
